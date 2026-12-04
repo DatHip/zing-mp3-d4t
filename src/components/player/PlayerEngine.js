@@ -14,6 +14,8 @@ import PlayerProgress from "components/player/PlayerProgress"
 import { selectCurrentEncodeId, selectCurrentSong } from "features/queue/queueSelectors"
 import { selectIsLoop, selectMuted, selectProgressInterval, selectVolume } from "features/setting/settingSelectors"
 
+const MAX_CONSECUTIVE_SKIPS = 3
+
 /**
  * Container hook: encapsulates all side effects + queue integration so the
  * UI stays a pure render. Kept in-file (not a separate module) because it's
@@ -25,6 +27,9 @@ function usePlayerController() {
    const store = useStore()
    // Restoring persisted position is a one-shot side effect — ref, not state.
    const hasRestoredTime = useRef(false)
+   // Guard against cascading /api/song/:id bursts when a playlist is region-blocked
+   // or upstream fails consecutively.
+   const consecutiveSkipRef = useRef(0)
    const [streamUrl, setStreamUrl] = useState("")
 
    const currentEncodeId = useSelector(selectCurrentEncodeId)
@@ -88,17 +93,45 @@ function usePlayerController() {
       return () => window.removeEventListener("pagehide", setOff)
    }, [dispatch])
 
-   // Fetch signed stream URL on song change; VIP + fetch-fail both auto-skip.
+   // Reset skip budget whenever user starts playing again.
+   useEffect(() => {
+      if (playing) {
+         consecutiveSkipRef.current = 0
+      }
+   }, [playing])
+
+   // Fetch signed stream URL on song change; VIP + fetch-fail auto-skip with a
+   // hard cap so a region-blocked playlist or upstream outage never cascades
+   // through the entire queue firing dozens of /api/song/:id calls.
    useEffect(() => {
       if (!currentEncodeId) {
          setStreamUrl("")
+         consecutiveSkipRef.current = 0
          return
       }
+
+      const tryAutoSkip = (message, toastType) => {
+         const isPlayingNow = store.getState().setting?.playing
+         if (!isPlayingNow) {
+            dispatch(setReady(true))
+            return
+         }
+         if (consecutiveSkipRef.current >= MAX_CONSECUTIVE_SKIPS) {
+            consecutiveSkipRef.current = 0
+            dispatch(setPlay(false))
+            dispatch(setReady(true))
+            toast("Nhiều bài hát liên tiếp không thể phát — đã tạm dừng", { type: "warning" })
+            return
+         }
+         consecutiveSkipRef.current += 1
+         toast(message, { type: toastType })
+         skipToNext()
+      }
+
       if (infoSongCurrent?.streamingStatus === 2) {
-         toast("Bài này chỉ dành cho tài khoản VIP — chuyển bài tiếp theo", { type: "info" })
          setStreamUrl("")
          dispatch(setReady(false))
-         skipToNext()
+         tryAutoSkip("Bài này chỉ dành cho tài khoản VIP — chuyển bài tiếp theo", "info")
          return
       }
       let cancelled = false
@@ -112,15 +145,15 @@ function usePlayerController() {
             // per country and the backend runs outside Vietnam. Saying so stops
             // users reporting perfectly good songs as broken.
             const isRegion = reason === STREAM_FAIL.REGION
-            toast(
+            tryAutoSkip(
                isRegion
                   ? "Bài này bị giới hạn theo quốc gia — chuyển bài tiếp theo"
                   : "Không lấy được stream bài này — chuyển bài tiếp theo",
-               { type: isRegion ? "info" : "error" }
+               isRegion ? "info" : "error"
             )
-            skipToNext()
             return
          }
+         consecutiveSkipRef.current = 0
          setStreamUrl(url)
       })
       return () => {

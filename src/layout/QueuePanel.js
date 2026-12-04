@@ -25,8 +25,7 @@ import { selectIsRandom } from "features/setting/settingSelectors"
 import { TOP_CHART_PLAYLIST_ID } from "data/playlistIds"
 import { usePlayback } from "hook/usePlayback"
 
-const importQueueDragList = () => import("./QueueDragList")
-const QueueDragList = React.lazy(importQueueDragList)
+const QueueDragList = React.lazy(() => import("./QueueDragList"))
 
 const reorder = (list, startIndex, endIndex) => {
    const result = Array.from(list)
@@ -73,29 +72,18 @@ const QueuePanel = () => {
       }
    }, [isRandom, playlistEncodeId])
 
-   // Warm the drag list during idle time once there is a queue, so opening the
-   // panel never waits on the chunk.
-   useEffect(() => {
-      if (!currentEncodeId) return
-      if (typeof window.requestIdleCallback === "function") {
-         const handle = window.requestIdleCallback(importQueueDragList, { timeout: 3000 })
-         return () => window.cancelIdleCallback(handle)
-      }
-      const handle = setTimeout(importQueueDragList, 2000)
-      return () => clearTimeout(handle)
-   }, [currentEncodeId])
-
    useEffect(() => {
       let node = document.querySelector(`div[data-rbd-draggable-id='${currentEncodeId}']`)
       if (!node) return
 
-      setTimeout(() => {
+      const timer = setTimeout(() => {
          scrollIntoView(node, {
             block: "center",
             behavior: "smooth",
             scrollMode: "if-needed",
          })
       }, 200)
+      return () => clearTimeout(timer)
    }, [currentEncodeId, isRandom, playlistEncodeId, toggleSilde])
 
    const onDragEnd = useCallback(

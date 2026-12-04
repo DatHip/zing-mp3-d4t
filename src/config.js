@@ -58,12 +58,13 @@ export const zingApi = {
    getHotKeyApi: () => `${apiBaseUrl}/recommendkeyword`,
 
    // lấy key gợi ý :
-   getHotSuggestionApi: (keyword) => `${apiBaseUrl}/suggestionkeyword?keyword=${keyword}`,
+   getHotSuggestionApi: (keyword) => `${apiBaseUrl}/suggestionkeyword?keyword=${encodeURIComponent(keyword)}`,
 
-   getSearchByType: (keyword, type) => `${apiBaseUrl}/searchtype?keyword=${keyword}&type=${type}`,
+   getSearchByType: (keyword, type) =>
+      `${apiBaseUrl}/searchtype?keyword=${encodeURIComponent(keyword)}&type=${encodeURIComponent(type)}`,
 
    //  bắt đầu search :
-   getSearchAllKeyApi: (keyword) => `${apiBaseUrl}/searchall?keyword=${keyword}`,
+   getSearchAllKeyApi: (keyword) => `${apiBaseUrl}/searchall?keyword=${encodeURIComponent(keyword)}`,
 
    // Lyrics :
    getLyrics: (id) => `${apiBaseUrl}/songlyrics/${id}`,

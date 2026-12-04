@@ -25,17 +25,21 @@ const FullPlayer = () => {
 
    // fetch lyric
    useLayoutEffect(() => {
+      if (!currentEncodeId) return
       dispatch(fetchDataLyrics(currentEncodeId))
-   }, [currentEncodeId])
+   }, [dispatch, currentEncodeId])
 
    // hidden
    useLayoutEffect(() => {
       const playingBar = document.querySelector(".playing-bar")
-      var timeout
+      if (!playingBar) return
+      let timeout
+      let innerTimeout
       const hidden = () => {
          clearTimeout(timeout)
+         clearTimeout(innerTimeout)
          timeout = setTimeout(function () {
-            setTimeout(() => {
+            innerTimeout = setTimeout(() => {
                setIsScroll(true)
                playingBar.classList.add("play_hidden")
             }, 500)
@@ -46,7 +50,11 @@ const FullPlayer = () => {
 
       document.addEventListener("mousemove", hidden)
 
-      return () => document.removeEventListener("mousemove", hidden)
+      return () => {
+         clearTimeout(timeout)
+         clearTimeout(innerTimeout)
+         document.removeEventListener("mousemove", hidden)
+      }
    }, [])
 
    // Toggle full screen

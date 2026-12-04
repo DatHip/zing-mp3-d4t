@@ -1,34 +1,38 @@
-import React, { memo, useEffect } from "react"
-import { useCallback } from "react"
+import React, { memo, useEffect, useRef } from "react"
 
 const CardSlider = memo(({ data }) => {
    const datas = data.items || data
-
-   let imgIndex = 2
-   const slideShow = useCallback(() => {
-      const slideImgs = document?.querySelectorAll(".container__slide-item")
-      const slideImgFirst = document.querySelector(".container__slide-item.first")
-      const slideImgSecond = document.querySelector(".container__slide-item.second")
-      const slideImgThird = slideImgs[imgIndex]
-      const slideImgFourth = slideImgs[imgIndex === slideImgs.length - 1 ? 0 : imgIndex + 1]
-
-      slideImgFirst?.classList.replace("first", "fourth")
-      slideImgFourth?.classList.replace("fourth", "third")
-      slideImgThird?.classList.replace("third", "second")
-      slideImgSecond?.classList.replace("second", "first")
-
-      imgIndex++
-      if (imgIndex >= slideImgs.length) {
-         imgIndex = 0
-      }
-      setTimeout(slideShow, 2300)
-   }, [])
+   const timerRef = useRef(null)
 
    useEffect(() => {
-      imgIndex = 2
       const slideImgs = document?.querySelectorAll(".container__slide-item")
-      if (!slideImgs) return
+      if (!slideImgs || slideImgs.length === 0) return
+
+      let imgIndex = 2
+      const slideShow = () => {
+         const currentImgs = document?.querySelectorAll(".container__slide-item")
+         if (!currentImgs || currentImgs.length === 0) return
+         const slideImgFirst = document.querySelector(".container__slide-item.first")
+         const slideImgSecond = document.querySelector(".container__slide-item.second")
+         const slideImgThird = currentImgs[imgIndex]
+         const slideImgFourth = currentImgs[imgIndex === currentImgs.length - 1 ? 0 : imgIndex + 1]
+
+         slideImgFirst?.classList.replace("first", "fourth")
+         slideImgFourth?.classList.replace("fourth", "third")
+         slideImgThird?.classList.replace("third", "second")
+         slideImgSecond?.classList.replace("second", "first")
+
+         imgIndex++
+         if (imgIndex >= currentImgs.length) {
+            imgIndex = 0
+         }
+         timerRef.current = setTimeout(slideShow, 2300)
+      }
+
       slideShow()
+      return () => {
+         if (timerRef.current) clearTimeout(timerRef.current)
+      }
    }, [datas])
 
    return (

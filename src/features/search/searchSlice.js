@@ -1,5 +1,7 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit"
 import { fetchHotKey as fetchHotKeyApi, fetchSuggestKeyword } from "api/zingClient"
+import { queryKeys } from "api/queryKeys"
+import { queryClient } from "lib/queryClient"
 
 const initialState = {
    entities: "",
@@ -8,11 +10,21 @@ const initialState = {
    names: "",
 }
 
-const fetchHotKey = createAsyncThunk("formSearch/fetchHotKey", fetchHotKeyApi)
+const fetchHotKey = createAsyncThunk("formSearch/fetchHotKey", () =>
+   queryClient.fetchQuery(queryKeys.hotKey(), fetchHotKeyApi, {
+      staleTime: 30 * 60 * 1000,
+   })
+)
 
 const fetchDataSearch = createAsyncThunk("formSearch/fetchDataSearch", async (name) => {
-   const data = await fetchSuggestKeyword(name)
-   return data.items
+   const keyword = String(name || "").trim()
+   if (!keyword) return ""
+   const data = await queryClient.fetchQuery(
+      queryKeys.suggestKeyword(keyword),
+      () => fetchSuggestKeyword(keyword),
+      { staleTime: 5 * 60 * 1000 }
+   )
+   return data?.items
 })
 
 const formSearch = createSlice({

@@ -2,6 +2,8 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { fetchCategoryMv, fetchListMv } from "api/zingClient"
 import { queryKeys } from "api/queryKeys"
 
+const MAX_MV_PAGES = 30
+
 /**
  * Paged MV list for a category.
  *
@@ -16,7 +18,12 @@ export function useListMvInfinite(id) {
       {
          enabled: !!id,
          staleTime: 15 * 60 * 1000,
-         getNextPageParam: (lastPage, pages) => (lastPage.hasMore ? pages.length + 1 : undefined),
+         getNextPageParam: (lastPage, pages) => {
+            if (!lastPage?.hasMore || !lastPage?.items?.length || pages.length >= MAX_MV_PAGES) {
+               return undefined
+            }
+            return pages.length + 1
+         },
       }
    )
 }

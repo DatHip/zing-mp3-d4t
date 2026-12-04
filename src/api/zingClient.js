@@ -38,8 +38,12 @@ export const fetchSearchAll = (keyword) => get(zingApi.getSearchAllKeyApi(keywor
 export const fetchSearchByType = (keyword, type) => get(zingApi.getSearchByType(keyword, type))
 
 /**
- * The stream endpoint is the one place the envelope is not `{ data: { ... } }`
- * of a list — it returns a quality map, and only the 128kbps entry is a URL
- * for non-VIP accounts.
+ * The stream endpoint returns either `{ data: { 128: "https://...", 320: "VIP" } }`
+ * or a cached `{ err, reason: "region", msg, data: null }` envelope when Zing
+ * geo-blocks the track. Return the full envelope so `getStreamSong` can read
+ * `reason` without relying on a non-cacheable HTTP 451 status.
  */
-export const fetchSongStream = (id) => get(zingApi.getSongStream(id))
+export const fetchSongStream = async (id) => {
+   const res = await axios.get(zingApi.getSongStream(id))
+   return res.data
+}

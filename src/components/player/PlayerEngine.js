@@ -141,16 +141,19 @@ function usePlayerController() {
       getStreamUrl(currentEncodeId).then(({ url, reason }) => {
          if (cancelled) return
          if (!url) {
-            // A region block is not a bug and not a broken track: Zing licenses
-            // per country and the backend runs outside Vietnam. Saying so stops
-            // users reporting perfectly good songs as broken.
-            const isRegion = reason === STREAM_FAIL.REGION
-            tryAutoSkip(
-               isRegion
-                  ? "Bài này bị giới hạn theo quốc gia — chuyển bài tiếp theo"
-                  : "Không lấy được stream bài này — chuyển bài tiếp theo",
-               isRegion ? "info" : "error"
-            )
+            // A region block affects most VN tracks when the proxy runs outside
+            // Vietnam — stop instead of auto-skipping into another blocked track
+            // and firing a burst of /api/song/:id calls.
+            if (reason === STREAM_FAIL.REGION) {
+               consecutiveSkipRef.current = 0
+               dispatch(setPlay(false))
+               dispatch(setReady(true))
+               toast("Bài này bị Zing giới hạn theo quốc gia — máy chủ ngoài Việt Nam nên không phát được", {
+                  type: "info",
+               })
+               return
+            }
+            tryAutoSkip("Không lấy được stream bài này — chuyển bài tiếp theo", "error")
             return
          }
          consecutiveSkipRef.current = 0
